@@ -442,6 +442,39 @@
     const STORAGE_BUCKET = 'product-images';
 
     /* ===== AUTH ===== */
+    async function dbFetch(path, options = {}, useService = false) {
+        const key = useService ? SUPABASE_SERVICE_KEY : SUPABASE_ANON_KEY;
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+            headers: {
+                'apikey': key,
+                'Authorization': `Bearer ${key}`,
+                'Content-Type': 'application/json',
+                'Prefer': 'return=representation',
+                ...options.headers
+            },
+            ...options
+        });
+        if (!res.ok) {
+            const err = await res.text();
+            throw new Error(err);
+        }
+        return res.status === 204 ? null : res.json();
+    }
+
+
+    function doLogout() {
+        sessionStorage.removeItem('byeve_admin');
+        location.reload();
+    }
+
+    // Auto-login if session exists
+    if (sessionStorage.getItem('byeve_admin') === '1') {
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('app').classList.add('visible');
+        window.addEventListener('DOMContentLoaded', initApp);
+    }
+
+    /* ===== SUPABASE HELPERS ===== */
     async function doLogin() {
         const val = document.getElementById('login-input').value.trim();
         if (!val) return;
@@ -465,38 +498,6 @@
             document.getElementById('login-error').classList.add('show');
         }
         btn.textContent = 'Enter'; btn.disabled = false;
-    }
-
-    function doLogout() {
-        sessionStorage.removeItem('byeve_admin');
-        location.reload();
-    }
-
-    // Auto-login if session exists
-    if (sessionStorage.getItem('byeve_admin') === '1') {
-        document.getElementById('login-screen').style.display = 'none';
-        document.getElementById('app').classList.add('visible');
-        window.addEventListener('DOMContentLoaded', initApp);
-    }
-
-    /* ===== SUPABASE HELPERS ===== */
-    async function dbFetch(path, options = {}, useService = false) {
-        const key = useService ? SUPABASE_SERVICE_KEY : SUPABASE_ANON_KEY;
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-            headers: {
-                'apikey': key,
-                'Authorization': `Bearer ${key}`,
-                'Content-Type': 'application/json',
-                'Prefer': 'return=representation',
-                ...options.headers
-            },
-            ...options
-        });
-        if (!res.ok) {
-            const err = await res.text();
-            throw new Error(err);
-        }
-        return res.status === 204 ? null : res.json();
     }
 
     async function uploadImage(file) {
