@@ -440,41 +440,39 @@
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZxdnJheWluamdqcGl6b2l0b2x0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3NjAzNjUsImV4cCI6MjA4OTMzNjM2NX0.i7XUjrOpnp-P9wYPHiTGgz4VA2tIpOSXxB71BcVTFd0';
     const SUPABASE_SERVICE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZxdnJheWluamdqcGl6b2l0b2x0Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3Mzc2MDM2NSwiZXhwIjoyMDg5MzM2MzY1fQ.7FO-KbtFVz9ne1Hnz9nK0487k5HHeH0W_kvbA5ejKP0';
     const STORAGE_BUCKET = 'product-images';
+    let allProducts = [];
+    let pendingFile = { add: null, edit: null };
 
-    /* ===== AUTH ===== */
+    /* ===== SUPABASE HELPERS ===== */
     async function dbFetch(path, options = {}, useService = false) {
         const key = useService ? SUPABASE_SERVICE_KEY : SUPABASE_ANON_KEY;
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-            headers: {
+        const res = await fetch(SUPABASE_URL + '/rest/v1/' + path, {
+            headers: Object.assign({
                 'apikey': key,
-                'Authorization': `Bearer ${key}`,
+                'Authorization': 'Bearer ' + key,
                 'Content-Type': 'application/json',
-                'Prefer': 'return=representation',
-                ...options.headers
-            },
-            ...options
+                'Prefer': 'return=representation'
+            }, options.headers || {}),
+            method: options.method || 'GET',
+            body: options.body || undefined
         });
-        if (!res.ok) {
-            const err = await res.text();
-            throw new Error(err);
-        }
+        if (!res.ok) { const err = await res.text(); throw new Error(err); }
         return res.status === 204 ? null : res.json();
     }
 
-
-    function doLogout() {
-        sessionStorage.removeItem('byeve_admin');
-        location.reload();
+    async function uploadImage(file) {
+        const ext = file.name.split('.').pop();
+        const filename = 'product-' + Date.now() + '.' + ext;
+        const res = await fetch(SUPABASE_URL + '/storage/v1/object/' + STORAGE_BUCKET + '/' + filename, {
+            method: 'POST',
+            headers: { 'apikey': SUPABASE_SERVICE_KEY, 'Authorization': 'Bearer ' + SUPABASE_SERVICE_KEY, 'Content-Type': file.type, 'x-upsert': 'true' },
+            body: file
+        });
+        if (!res.ok) throw new Error(await res.text());
+        return SUPABASE_URL + '/storage/v1/object/public/' + STORAGE_BUCKET + '/' + filename;
     }
 
-    // Auto-login if session exists
-    if (sessionStorage.getItem('byeve_admin') === '1') {
-        document.getElementById('login-screen').style.display = 'none';
-        document.getElementById('app').classList.add('visible');
-        window.addEventListener('DOMContentLoaded', initApp);
-    }
-
-    /* ===== SUPABASE HELPERS ===== */
+    /* ===== AUTH ===== */
     async function doLogin() {
         const val = document.getElementById('login-input').value.trim();
         if (!val) return;
@@ -482,45 +480,28 @@
         btn.textContent = 'Checking...'; btn.disabled = true;
         try {
             const data = await dbFetch('settings?key=eq.admin_password&select=value', {}, true);
-            const correctPassword = data?.[0]?.value;
-            if (val === correctPassword) {
+            const correctPassword = data && data[0] ? data[0].value : null;
+            if (correctPassword && val === correctPassword) {
                 sessionStorage.setItem('byeve_admin', '1');
                 document.getElementById('login-screen').style.display = 'none';
                 document.getElementById('app').classList.add('visible');
                 initApp();
             } else {
+                document.getElementById('login-error').textContent = 'Incorrect password. Try again.';
                 document.getElementById('login-error').classList.add('show');
                 document.getElementById('login-input').value = '';
                 document.getElementById('login-input').focus();
             }
         } catch(e) {
-            document.getElementById('login-error').textContent = 'Connection error. Try again.';
+            document.getElementById('login-error').textContent = 'Connection error: ' + e.message;
             document.getElementById('login-error').classList.add('show');
         }
         btn.textContent = 'Enter'; btn.disabled = false;
     }
 
-    async function uploadImage(file) {
-        const ext = file.name.split('.').pop();
-        const filename = `product-${Date.now()}.${ext}`;
-        const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET}/${filename}`, {
-            method: 'POST',
-            headers: {
-                'apikey': SUPABASE_SERVICE_KEY,
-                'Authorization': `Bearer ${SUPABASE_SERVICE_KEY}`,
-                'Content-Type': file.type,
-                'x-upsert': 'true'
-            },
-            body: file
-        });
-        if (!res.ok) throw new Error(await res.text());
-        return `${SUPABASE_URL}/storage/v1/object/public/${STORAGE_BUCKET}/${filename}`;
-    }
+    function doLogout() { sessionStorage.removeItem('byeve_admin'); location.reload(); }
 
     /* ===== APP INIT ===== */
-    let allProducts = [];
-    let pendingFile = { add: null, edit: null };
-
     function initApp() {
         updateClock();
         setInterval(updateClock, 60000);
@@ -529,7 +510,8 @@
 
     function updateClock() {
         const now = new Date();
-        document.getElementById('admin-time').textContent = now.toLocaleDateString('en-NG', { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + now.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' });
+        const el = document.getElementById('admin-time');
+        if (el) el.textContent = now.toLocaleDateString('en-NG', { weekday: 'short', day: 'numeric', month: 'short' });
     }
 
     async function loadAllProducts() {
@@ -540,13 +522,15 @@
             renderTable(allProducts);
         } catch(e) {
             showToast('Failed to load products: ' + e.message, 'error');
+            const mobileList = document.getElementById('mobile-products-list');
+            if (mobileList) mobileList.innerHTML = '<div class="table-empty"><i class="fas fa-exclamation-circle" style="color:var(--danger)"></i><p style="color:var(--danger)">Error: ' + e.message + '</p></div>';
         }
     }
 
     function renderStats() {
         const total = allProducts.length;
-        const visible = allProducts.filter(p => p.visible).length;
-        const cats = [...new Set(allProducts.map(p => p.category).filter(Boolean))].length;
+        const visible = allProducts.filter(function(p) { return p.visible; }).length;
+        const cats = [...new Set(allProducts.map(function(p) { return p.category; }).filter(Boolean))].length;
         document.getElementById('stat-total').textContent = total;
         document.getElementById('stat-visible').textContent = visible;
         document.getElementById('stat-hidden').textContent = total - visible;
@@ -565,114 +549,73 @@
         }
 
         tbody.innerHTML = products.map(function(p) {
-            return '<tr id="row-' + p.id + '">' +
-                '<td>' + (p.image_url ? '<img class="prod-img" src="' + p.image_url + '" alt="' + p.name + '">' : '<div class="prod-img-placeholder"><i class="fas fa-image"></i></div>') + '</td>' +
+            var safeName = p.name.replace(/'/g, "\'");
+            return '<tr>' +
+                '<td>' + (p.image_url ? '<img class="prod-img" src="' + p.image_url + '">' : '<div class="prod-img-placeholder"><i class="fas fa-image"></i></div>') + '</td>' +
                 '<td><div class="prod-name">' + p.name + '</div></td>' +
                 '<td><div class="prod-price">&#8358;' + p.price.toLocaleString() + '</div></td>' +
                 '<td><span class="cat-badge cat-' + p.category + '">' + (p.category || '—') + '</span></td>' +
-                '<td><div class="sort-btns">' +
-                    '<button class="sort-btn" onclick="moveProduct('' + p.id + '', 'up')"><i class="fas fa-chevron-up"></i></button>' +
-                    '<button class="sort-btn" onclick="moveProduct('' + p.id + '', 'down')"><i class="fas fa-chevron-down"></i></button>' +
-                '</div></td>' +
-                '<td><label class="toggle-switch"><input type="checkbox" ' + (p.visible ? 'checked' : '') + ' onchange="toggleVisibility('' + p.id + '', this.checked)"><span class="toggle-slider"></span></label></td>' +
-                '<td><div class="action-btns">' +
-                    '<button class="btn-edit" onclick="openEditModal('' + p.id + '')"><i class="fas fa-pen"></i> Edit</button>' +
-                    '<button class="btn-delete" onclick="deleteProduct('' + p.id + '', '' + p.name.replace(/'/g, "\'") + '')"><i class="fas fa-trash"></i></button>' +
-                '</div></td>' +
+                '<td><div class="sort-btns"><button class="sort-btn" onclick="moveProduct('' + p.id + '','up')"><i class="fas fa-chevron-up"></i></button><button class="sort-btn" onclick="moveProduct('' + p.id + '','down')"><i class="fas fa-chevron-down"></i></button></div></td>' +
+                '<td><label class="toggle-switch"><input type="checkbox" ' + (p.visible ? 'checked' : '') + ' onchange="toggleVisibility('' + p.id + '',this.checked)"><span class="toggle-slider"></span></label></td>' +
+                '<td><div class="action-btns"><button class="btn-edit" onclick="openEditModal('' + p.id + '')"><i class="fas fa-pen"></i> Edit</button><button class="btn-delete" onclick="deleteProduct('' + p.id + '','' + safeName + '')"><i class="fas fa-trash"></i></button></div></td>' +
             '</tr>';
         }).join('');
 
         mobileList.innerHTML = products.map(function(p) {
+            var safeName = p.name.replace(/'/g, "\'");
             return '<div class="mobile-prod-card">' +
                 '<div class="mobile-prod-top">' +
-                    (p.image_url ? '<img class="mobile-prod-img" src="' + p.image_url + '" alt="' + p.name + '">' : '<div class="mobile-prod-img-placeholder"><i class="fas fa-image"></i></div>') +
+                    (p.image_url ? '<img class="mobile-prod-img" src="' + p.image_url + '">' : '<div class="mobile-prod-img-placeholder"><i class="fas fa-image"></i></div>') +
                     '<div class="mobile-prod-info">' +
                         '<div class="mobile-prod-name">' + p.name + '</div>' +
                         '<div class="mobile-prod-price">&#8358;' + p.price.toLocaleString() + '</div>' +
                         '<div class="mobile-prod-meta"><span class="cat-badge cat-' + p.category + '">' + (p.category || '—') + '</span></div>' +
                     '</div>' +
-                    '<div class="mobile-sort-row">' +
-                        '<button class="mobile-sort-btn" onclick="moveProduct('' + p.id + '', 'up')"><i class="fas fa-chevron-up"></i></button>' +
-                        '<button class="mobile-sort-btn" onclick="moveProduct('' + p.id + '', 'down')"><i class="fas fa-chevron-down"></i></button>' +
-                    '</div>' +
+                    '<div class="mobile-sort-row"><button class="mobile-sort-btn" onclick="moveProduct('' + p.id + '','up')"><i class="fas fa-chevron-up"></i></button><button class="mobile-sort-btn" onclick="moveProduct('' + p.id + '','down')"><i class="fas fa-chevron-down"></i></button></div>' +
                 '</div>' +
                 '<div class="mobile-prod-bottom">' +
-                    '<div class="mobile-visibility-row">' +
-                        '<label class="toggle-switch"><input type="checkbox" ' + (p.visible ? 'checked' : '') + ' onchange="toggleVisibility('' + p.id + '', this.checked)"><span class="toggle-slider"></span></label>' +
-                        '<span class="mobile-visibility-label">' + (p.visible ? 'Visible' : 'Hidden') + '</span>' +
-                    '</div>' +
-                    '<div class="mobile-action-row">' +
-                        '<button class="btn-edit" onclick="openEditModal('' + p.id + '')"><i class="fas fa-pen"></i> Edit</button>' +
-                        '<button class="btn-delete" onclick="deleteProduct('' + p.id + '', '' + p.name.replace(/'/g, "\'") + '')"><i class="fas fa-trash"></i></button>' +
-                    '</div>' +
+                    '<div class="mobile-visibility-row"><label class="toggle-switch"><input type="checkbox" ' + (p.visible ? 'checked' : '') + ' onchange="toggleVisibility('' + p.id + '',this.checked)"><span class="toggle-slider"></span></label><span class="mobile-visibility-label">' + (p.visible ? 'Visible' : 'Hidden') + '</span></div>' +
+                    '<div class="mobile-action-row"><button class="btn-edit" onclick="openEditModal('' + p.id + '')"><i class="fas fa-pen"></i> Edit</button><button class="btn-delete" onclick="deleteProduct('' + p.id + '','' + safeName + '')"><i class="fas fa-trash"></i></button></div>' +
                 '</div>' +
             '</div>';
         }).join('');
     }
+
     function filterTable(query) {
-        const q = query.toLowerCase();
-        const filtered = allProducts.filter(p =>
-            p.name.toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q)
-        );
+        var q = query.toLowerCase();
+        var filtered = allProducts.filter(function(p) { return p.name.toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q); });
         renderTable(filtered);
     }
 
     /* ===== IMAGE HANDLING ===== */
     function handleImageSelect(input, context) {
-        const file = input.files[0];
+        var file = input.files[0];
         if (!file) return;
         if (file.size > 50 * 1024 * 1024) { showToast('Image must be under 50MB', 'error'); input.value = ''; return; }
         pendingFile[context] = file;
-        const reader = new FileReader();
-        reader.onload = e => {
-            document.getElementById(`${context}-upload-preview`).innerHTML = `<img src="${e.target.result}" alt="Preview">`;
-            document.getElementById(`${context}-upload-status`).textContent = `✓ ${file.name} selected`;
+        var reader = new FileReader();
+        reader.onload = function(e) {
+            document.getElementById(context + '-upload-preview').innerHTML = '<img src="' + e.target.result + '">';
+            document.getElementById(context + '-upload-status').textContent = '✓ ' + file.name + ' selected';
         };
         reader.readAsDataURL(file);
     }
 
-    // Drag and drop
-    ['add-upload-area', 'edit-upload-area'].forEach(id => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('dragover'); });
-        el.addEventListener('dragleave', () => el.classList.remove('dragover'));
-        el.addEventListener('drop', e => {
-            e.preventDefault(); el.classList.remove('dragover');
-            const ctx = id.includes('add') ? 'add' : 'edit';
-            const fileInput = document.getElementById(`${ctx}-image-file`);
-            const dt = new DataTransfer();
-            dt.items.add(e.dataTransfer.files[0]);
-            fileInput.files = dt.files;
-            handleImageSelect(fileInput, ctx);
-        });
-    });
-
     /* ===== ADD PRODUCT ===== */
     async function addProduct() {
-        const name = document.getElementById('add-name').value.trim();
-        const price = parseInt(document.getElementById('add-price').value);
-        const category = document.getElementById('add-category').value;
-        const visible = document.getElementById('add-visible').value === 'true';
-
+        var name = document.getElementById('add-name').value.trim();
+        var price = parseInt(document.getElementById('add-price').value);
+        var category = document.getElementById('add-category').value;
+        var visible = document.getElementById('add-visible').value === 'true';
         if (!name || !price || !category) { showToast('Please fill in all required fields', 'error'); return; }
         if (!pendingFile.add) { showToast('Please select a product image', 'error'); return; }
-
-        const btn = document.getElementById('add-btn');
+        var btn = document.getElementById('add-btn');
         btn.disabled = true; btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Uploading...';
-        document.getElementById('add-upload-status').textContent = 'Uploading image...';
-
         try {
-            const imageUrl = await uploadImage(pendingFile.add);
-            const maxOrder = allProducts.length ? Math.max(...allProducts.map(p => p.sort_order || 0)) + 1 : 0;
-
-            await dbFetch('products', {
-                method: 'POST',
-                body: JSON.stringify({ name, price, category, visible, image_url: imageUrl, sort_order: maxOrder })
-            }, true);
-
-            showToast(`"${name}" added successfully! ✓`, 'success');
-            // Reset form
+            var imageUrl = await uploadImage(pendingFile.add);
+            var maxOrder = allProducts.length ? Math.max.apply(null, allProducts.map(function(p) { return p.sort_order || 0; })) + 1 : 0;
+            await dbFetch('products', { method: 'POST', body: JSON.stringify({ name: name, price: price, category: category, visible: visible, image_url: imageUrl, sort_order: maxOrder }) }, true);
+            showToast('"' + name + '" added! ✓', 'success');
             document.getElementById('add-name').value = '';
             document.getElementById('add-price').value = '';
             document.getElementById('add-category').value = '';
@@ -682,62 +625,49 @@
             document.getElementById('add-image-file').value = '';
             pendingFile.add = null;
             await loadAllProducts();
-        } catch(e) {
-            showToast('Error: ' + e.message, 'error');
-        }
-
+        } catch(e) { showToast('Error: ' + e.message, 'error'); }
         btn.disabled = false; btn.innerHTML = '<i class="fas fa-plus"></i> Add Product';
     }
 
     /* ===== TOGGLE VISIBILITY ===== */
     async function toggleVisibility(id, visible) {
         try {
-            await dbFetch(`products?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ visible }) }, true);
-            const p = allProducts.find(p => p.id === id);
+            await dbFetch('products?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ visible: visible }) }, true);
+            var p = allProducts.find(function(p) { return p.id === id; });
             if (p) p.visible = visible;
             renderStats();
-            showToast(visible ? 'Product is now visible ✓' : 'Product hidden', 'success');
-        } catch(e) {
-            showToast('Error: ' + e.message, 'error');
-            await loadAllProducts();
-        }
+            showToast(visible ? 'Product visible ✓' : 'Product hidden', 'success');
+        } catch(e) { showToast('Error: ' + e.message, 'error'); await loadAllProducts(); }
     }
 
     /* ===== MOVE / REORDER ===== */
     async function moveProduct(id, direction) {
-        const idx = allProducts.findIndex(p => p.id === id);
+        var idx = allProducts.findIndex(function(p) { return p.id === id; });
         if (idx === -1) return;
-        const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
+        var swapIdx = direction === 'up' ? idx - 1 : idx + 1;
         if (swapIdx < 0 || swapIdx >= allProducts.length) return;
-
-        const a = allProducts[idx];
-        const b = allProducts[swapIdx];
-        const tempOrder = a.sort_order;
-        a.sort_order = b.sort_order;
-        b.sort_order = tempOrder;
-
+        var a = allProducts[idx], b = allProducts[swapIdx];
+        var tempOrder = a.sort_order; a.sort_order = b.sort_order; b.sort_order = tempOrder;
         try {
             await Promise.all([
-                dbFetch(`products?id=eq.${a.id}`, { method: 'PATCH', body: JSON.stringify({ sort_order: a.sort_order }) }, true),
-                dbFetch(`products?id=eq.${b.id}`, { method: 'PATCH', body: JSON.stringify({ sort_order: b.sort_order }) }, true)
+                dbFetch('products?id=eq.' + a.id, { method: 'PATCH', body: JSON.stringify({ sort_order: a.sort_order }) }, true),
+                dbFetch('products?id=eq.' + b.id, { method: 'PATCH', body: JSON.stringify({ sort_order: b.sort_order }) }, true)
             ]);
-            allProducts.sort((x, y) => x.sort_order - y.sort_order);
+            allProducts.sort(function(x, y) { return x.sort_order - y.sort_order; });
             renderTable(allProducts);
-        } catch(e) {
-            showToast('Error reordering: ' + e.message, 'error');
-        }
+        } catch(e) { showToast('Error reordering: ' + e.message, 'error'); }
     }
 
     /* ===== EDIT ===== */
     function openEditModal(id) {
-        const p = allProducts.find(p => p.id === id);
+        var p = allProducts.find(function(p) { return p.id === id; });
         if (!p) return;
         document.getElementById('edit-id').value = p.id;
         document.getElementById('edit-name').value = p.name;
         document.getElementById('edit-price').value = p.price;
         document.getElementById('edit-category').value = p.category;
         document.getElementById('edit-visible').value = String(p.visible);
-        document.getElementById('edit-upload-preview').innerHTML = p.image_url ? `<img src="${p.image_url}" alt="Current image">` : '';
+        document.getElementById('edit-upload-preview').innerHTML = p.image_url ? '<img src="' + p.image_url + '">' : '';
         document.getElementById('edit-upload-status').textContent = p.image_url ? 'Current image shown above' : '';
         document.getElementById('edit-image-file').value = '';
         pendingFile.edit = null;
@@ -747,73 +677,54 @@
     function closeEditModal() { document.getElementById('edit-modal').classList.remove('open'); }
 
     async function saveEdit() {
-        const id = document.getElementById('edit-id').value;
-        const name = document.getElementById('edit-name').value.trim();
-        const price = parseInt(document.getElementById('edit-price').value);
-        const category = document.getElementById('edit-category').value;
-        const visible = document.getElementById('edit-visible').value === 'true';
-
+        var id = document.getElementById('edit-id').value;
+        var name = document.getElementById('edit-name').value.trim();
+        var price = parseInt(document.getElementById('edit-price').value);
+        var category = document.getElementById('edit-category').value;
+        var visible = document.getElementById('edit-visible').value === 'true';
         if (!name || !price || !category) { showToast('Please fill in all required fields', 'error'); return; }
-
-        const btn = document.getElementById('save-btn');
+        var btn = document.getElementById('save-btn');
         btn.disabled = true; btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Saving...';
-
         try {
-            let imageUrl = allProducts.find(p => p.id === id)?.image_url;
-
-            if (pendingFile.edit) {
-                document.getElementById('edit-upload-status').textContent = 'Uploading new image...';
-                imageUrl = await uploadImage(pendingFile.edit);
-            }
-
-            await dbFetch(`products?id=eq.${id}`, {
-                method: 'PATCH',
-                body: JSON.stringify({ name, price, category, visible, image_url: imageUrl })
-            }, true);
-
-            showToast(`"${name}" updated! ✓`, 'success');
+            var imageUrl = (allProducts.find(function(p) { return p.id === id; }) || {}).image_url;
+            if (pendingFile.edit) { imageUrl = await uploadImage(pendingFile.edit); }
+            await dbFetch('products?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ name: name, price: price, category: category, visible: visible, image_url: imageUrl }) }, true);
+            showToast('"' + name + '" updated! ✓', 'success');
             closeEditModal();
             await loadAllProducts();
-        } catch(e) {
-            showToast('Error: ' + e.message, 'error');
-        }
-
+        } catch(e) { showToast('Error: ' + e.message, 'error'); }
         btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> Save Changes';
     }
 
     /* ===== DELETE ===== */
     async function deleteProduct(id, name) {
-        if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
+        if (!confirm('Delete "' + name + '"? This cannot be undone.')) return;
         try {
-            await dbFetch(`products?id=eq.${id}`, { method: 'DELETE' }, true);
-            showToast(`"${name}" deleted.`, 'success');
+            await dbFetch('products?id=eq.' + id, { method: 'DELETE' }, true);
+            showToast('"' + name + '" deleted.', 'success');
             await loadAllProducts();
-        } catch(e) {
-            showToast('Error: ' + e.message, 'error');
-        }
+        } catch(e) { showToast('Error: ' + e.message, 'error'); }
     }
 
     /* ===== UI HELPERS ===== */
-    function toggleSection(cardId) {
-        document.getElementById(cardId).classList.toggle('collapsed');
-    }
+    function toggleSection(cardId) { document.getElementById(cardId).classList.toggle('collapsed'); }
 
-    function showToast(msg, type = '') {
-        const t = document.getElementById('admin-toast');
+    function showToast(msg, type) {
+        var t = document.getElementById('admin-toast');
         t.textContent = msg;
-        t.className = 'admin-toast show ' + type;
-        setTimeout(() => { t.className = 'admin-toast ' + type; }, 3500);
+        t.className = 'admin-toast show ' + (type || '');
+        setTimeout(function() { t.className = 'admin-toast ' + (type || ''); }, 3500);
     }
 
-    // Close modal on outside click
-    document.getElementById('edit-modal').addEventListener('click', function(e) {
-        if (e.target === this) closeEditModal();
-    });
+    document.getElementById('edit-modal').addEventListener('click', function(e) { if (e.target === this) closeEditModal(); });
+    document.getElementById('login-input').addEventListener('keydown', function(e) { if (e.key === 'Enter') doLogin(); });
 
-    // Enter key on login
-    document.getElementById('login-input').addEventListener('keydown', e => {
-        if (e.key === 'Enter') doLogin();
-    });
+    // Auto-login if session exists
+    if (sessionStorage.getItem('byeve_admin') === '1') {
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('app').classList.add('visible');
+        initApp();
+    }
 </script>
 </body>
 </html>
