@@ -198,14 +198,49 @@
             .stats-row { grid-template-columns: 1fr 1fr; }
             .form-grid { grid-template-columns: 1fr; }
             .form-group.full { grid-column: 1; }
-            .products-table th:nth-child(4), .products-table td:nth-child(4) { display: none; }
         }
+        .mobile-products-list { display: none; }
         @media (max-width: 600px) {
-            .main-content { padding: 20px 16px; }
-            .stats-row { grid-template-columns: 1fr 1fr; gap: 10px; }
-            .topbar { padding: 14px 16px; }
+            .main-content { padding: 16px 14px; }
+            .topbar { padding: 12px 14px; }
+            .topbar-logo { font-size: 1.2rem; }
+            #admin-time { display: none; }
+            .stats-row { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+            .stat-card { padding: 16px; }
+            .stat-value { font-size: 1.5rem; }
+            .stat-label { font-size: 0.65rem; }
+            .stat-icon { font-size: 1.1rem; }
+            .section-card-header { padding: 16px; }
+            .section-card-body { padding: 16px !important; }
+            .section-card-title { font-size: 0.9rem; }
+            .form-grid { grid-template-columns: 1fr; gap: 12px; }
+            .form-group input, .form-group select { padding: 13px 14px; font-size: 1rem; }
+            .upload-area { padding: 24px 16px; }
+            .add-btn { width: 100%; justify-content: center; padding: 16px; font-size: 0.9rem; }
             .search-box { width: 100%; }
-            .products-header { flex-direction: column; gap: 12px; align-items: stretch; }
+            .products-header { flex-direction: column; gap: 10px; align-items: stretch; }
+            .section-card-header { flex-direction: column; align-items: stretch; gap: 12px; }
+            .products-table { display: none; }
+            .mobile-products-list { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
+            .mobile-prod-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+            .mobile-prod-top { display: flex; gap: 12px; align-items: flex-start; }
+            .mobile-prod-img { width: 70px; height: 70px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0; }
+            .mobile-prod-img-placeholder { width: 70px; height: 70px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; color: var(--muted); flex-shrink: 0; }
+            .mobile-prod-info { flex: 1; min-width: 0; }
+            .mobile-prod-name { font-weight: 600; font-size: 1rem; color: var(--text); margin-bottom: 4px; }
+            .mobile-prod-price { font-family: 'Playfair Display', serif; font-style: italic; color: var(--accent); font-size: 0.95rem; margin-bottom: 8px; }
+            .mobile-prod-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+            .mobile-prod-bottom { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--border); padding-top: 12px; }
+            .mobile-visibility-row { display: flex; align-items: center; gap: 8px; }
+            .mobile-visibility-label { font-size: 0.8rem; color: var(--muted); }
+            .mobile-sort-row { display: flex; gap: 6px; }
+            .mobile-sort-btn { background: var(--surface); border: 1px solid var(--border); color: var(--muted); width: 34px; height: 34px; border-radius: 8px; cursor: pointer; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
+            .mobile-action-row { display: flex; gap: 8px; }
+            .mobile-action-row .btn-edit { flex: 1; text-align: center; padding: 11px; font-size: 0.85rem; }
+            .mobile-action-row .btn-delete { padding: 11px 16px; font-size: 0.85rem; }
+            .modal-box { padding: 28px 20px; border-radius: 16px; }
+            .modal-box h2 { font-size: 1.5rem; }
+            .login-box { padding: 40px 24px; margin: 16px; }
         }
 
         /* Scrollbar */
@@ -338,6 +373,9 @@
                             <tr><td colspan="7"><div class="table-empty"><i class="fas fa-circle-notch fa-spin"></i><p>Loading products...</p></div></td></tr>
                         </tbody>
                     </table>
+                    <div class="mobile-products-list" id="mobile-products-list">
+                        <div class="table-empty"><i class="fas fa-circle-notch fa-spin"></i><p>Loading products...</p></div>
+                    </div>
                 </div>
             </div>
         </div>
