@@ -532,19 +532,15 @@
     }
 
     async function loadAllProducts() {
-    try {
-        const data = await dbFetch('products?select=*&order=sort_order.asc,created_at.desc', {}, true);
-        allProducts = data || [];
-        renderStats();
-        renderTable(allProducts);
-    } catch(e) {
-        // Show error visibly on screen
-        document.getElementById('mobile-products-list').innerHTML = 
-            `<div class="table-empty"><i class="fas fa-exclamation-circle" style="color:var(--danger)"></i><p style="color:var(--danger)">${e.message}</p></div>`;
-        document.getElementById('products-tbody').innerHTML = 
-            `<tr><td colspan="7"><div class="table-empty"><p style="color:var(--danger)">${e.message}</p></div></td></tr>`;
+        try {
+            const data = await dbFetch('products?select=*&order=sort_order.asc,created_at.desc', {}, true);
+            allProducts = data || [];
+            renderStats();
+            renderTable(allProducts);
+        } catch(e) {
+            showToast('Failed to load products: ' + e.message, 'error');
+        }
     }
-}
 
     function renderStats() {
         const total = allProducts.length;
@@ -558,43 +554,60 @@
 
     function renderTable(products) {
         const tbody = document.getElementById('products-tbody');
+        const mobileList = document.getElementById('mobile-products-list');
+        const emptyHTML = '<div class="table-empty"><i class="fas fa-box-open"></i><p>No products yet. Add your first one above!</p></div>';
+
         if (!products.length) {
-            tbody.innerHTML = `<tr><td colspan="7"><div class="table-empty"><i class="fas fa-box-open"></i><p>No products yet. Add your first one above!</p></div></td></tr>`;
+            tbody.innerHTML = '<tr><td colspan="7">' + emptyHTML + '</td></tr>';
+            mobileList.innerHTML = emptyHTML;
             return;
         }
-        tbody.innerHTML = products.map((p, idx) => `
-            <tr id="row-${p.id}">
-                <td>
-                    ${p.image_url
-                        ? `<img class="prod-img" src="${p.image_url}" alt="${p.name}">`
-                        : `<div class="prod-img-placeholder"><i class="fas fa-image"></i></div>`
-                    }
-                </td>
-                <td><div class="prod-name">${p.name}</div></td>
-                <td><div class="prod-price">₦${p.price.toLocaleString()}</div></td>
-                <td><span class="cat-badge cat-${p.category}">${p.category || '—'}</span></td>
-                <td>
-                    <div class="sort-btns">
-                        <button class="sort-btn" onclick="moveProduct('${p.id}', 'up')" title="Move up"><i class="fas fa-chevron-up"></i></button>
-                        <button class="sort-btn" onclick="moveProduct('${p.id}', 'down')" title="Move down"><i class="fas fa-chevron-down"></i></button>
-                    </div>
-                </td>
-                <td>
-                    <label class="toggle-switch">
-                        <input type="checkbox" ${p.visible ? 'checked' : ''} onchange="toggleVisibility('${p.id}', this.checked)">
-                        <span class="toggle-slider"></span>
-                    </label>
-                </td>
-                <td>
-                    <div class="action-btns">
-                        <button class="btn-edit" onclick="openEditModal('${p.id}')"><i class="fas fa-pen"></i> Edit</button>
-                        <button class="btn-delete" onclick="deleteProduct('${p.id}', '${p.name.replace(/'/g, "\\'")}')"><i class="fas fa-trash"></i></button>
-                    </div>
-                </td>
-            </tr>
-        `).join('');
-    }
 
+        tbody.innerHTML = products.map(function(p) {
+            return '<tr id="row-' + p.id + '">' +
+                '<td>' + (p.image_url ? '<img class="prod-img" src="' + p.image_url + '" alt="' + p.name + '">' : '<div class="prod-img-placeholder"><i class="fas fa-image"></i></div>') + '</td>' +
+                '<td><div class="prod-name">' + p.name + '</div></td>' +
+                '<td><div class="prod-price">&#8358;' + p.price.toLocaleString() + '</div></td>' +
+                '<td><span class="cat-badge cat-' + p.category + '">' + (p.category || '—') + '</span></td>' +
+                '<td><div class="sort-btns">' +
+                    '<button class="sort-btn" onclick="moveProduct('' + p.id + '', 'up')"><i class="fas fa-chevron-up"></i></button>' +
+                    '<button class="sort-btn" onclick="moveProduct('' + p.id + '', 'down')"><i class="fas fa-chevron-down"></i></button>' +
+                '</div></td>' +
+                '<td><label class="toggle-switch"><input type="checkbox" ' + (p.visible ? 'checked' : '') + ' onchange="toggleVisibility('' + p.id + '', this.checked)"><span class="toggle-slider"></span></label></td>' +
+                '<td><div class="action-btns">' +
+                    '<button class="btn-edit" onclick="openEditModal('' + p.id + '')"><i class="fas fa-pen"></i> Edit</button>' +
+                    '<button class="btn-delete" onclick="deleteProduct('' + p.id + '', '' + p.name.replace(/'/g, "\'") + '')"><i class="fas fa-trash"></i></button>' +
+                '</div></td>' +
+            '</tr>';
+        }).join('');
+
+        mobileList.innerHTML = products.map(function(p) {
+            return '<div class="mobile-prod-card">' +
+                '<div class="mobile-prod-top">' +
+                    (p.image_url ? '<img class="mobile-prod-img" src="' + p.image_url + '" alt="' + p.name + '">' : '<div class="mobile-prod-img-placeholder"><i class="fas fa-image"></i></div>') +
+                    '<div class="mobile-prod-info">' +
+                        '<div class="mobile-prod-name">' + p.name + '</div>' +
+                        '<div class="mobile-prod-price">&#8358;' + p.price.toLocaleString() + '</div>' +
+                        '<div class="mobile-prod-meta"><span class="cat-badge cat-' + p.category + '">' + (p.category || '—') + '</span></div>' +
+                    '</div>' +
+                    '<div class="mobile-sort-row">' +
+                        '<button class="mobile-sort-btn" onclick="moveProduct('' + p.id + '', 'up')"><i class="fas fa-chevron-up"></i></button>' +
+                        '<button class="mobile-sort-btn" onclick="moveProduct('' + p.id + '', 'down')"><i class="fas fa-chevron-down"></i></button>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="mobile-prod-bottom">' +
+                    '<div class="mobile-visibility-row">' +
+                        '<label class="toggle-switch"><input type="checkbox" ' + (p.visible ? 'checked' : '') + ' onchange="toggleVisibility('' + p.id + '', this.checked)"><span class="toggle-slider"></span></label>' +
+                        '<span class="mobile-visibility-label">' + (p.visible ? 'Visible' : 'Hidden') + '</span>' +
+                    '</div>' +
+                    '<div class="mobile-action-row">' +
+                        '<button class="btn-edit" onclick="openEditModal('' + p.id + '')"><i class="fas fa-pen"></i> Edit</button>' +
+                        '<button class="btn-delete" onclick="deleteProduct('' + p.id + '', '' + p.name.replace(/'/g, "\'") + '')"><i class="fas fa-trash"></i></button>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+        }).join('');
+    }
     function filterTable(query) {
         const q = query.toLowerCase();
         const filtered = allProducts.filter(p =>
