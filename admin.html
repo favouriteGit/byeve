@@ -532,15 +532,19 @@
     }
 
     async function loadAllProducts() {
-        try {
-            const data = await dbFetch('products?select=*&order=sort_order.asc,created_at.desc', {}, true);
-            allProducts = data || [];
-            renderStats();
-            renderTable(allProducts);
-        } catch(e) {
-            showToast('Failed to load products: ' + e.message, 'error');
-        }
+    try {
+        const data = await dbFetch('products?select=*&order=sort_order.asc,created_at.desc', {}, true);
+        allProducts = data || [];
+        renderStats();
+        renderTable(allProducts);
+    } catch(e) {
+        // Show error visibly on screen
+        document.getElementById('mobile-products-list').innerHTML = 
+            `<div class="table-empty"><i class="fas fa-exclamation-circle" style="color:var(--danger)"></i><p style="color:var(--danger)">${e.message}</p></div>`;
+        document.getElementById('products-tbody').innerHTML = 
+            `<tr><td colspan="7"><div class="table-empty"><p style="color:var(--danger)">${e.message}</p></div></td></tr>`;
     }
+}
 
     function renderStats() {
         const total = allProducts.length;
