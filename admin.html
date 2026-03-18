@@ -485,7 +485,7 @@
         pendingFile[ctx] = file;
         var r = new FileReader();
         r.onload = function(e) {
-            document.getElementById(ctx+'-upload-preview').innerHTML = '<img src="'+e.target.result+'">';
+            document.getElementById(ctx+'-upload-preview').innerHTML = '<img src="'+e.target.result+'" style="width:100%;height:110px;object-fit:cover;border-radius:8px;border:1px solid rgba(255,255,255,0.08);display:block;margin-top:10px;">';
             document.getElementById(ctx+'-upload-status').textContent = '✓ '+file.name;
         };
         r.readAsDataURL(file);
