@@ -158,22 +158,25 @@
         .btn-primary:active { transform: scale(0.98); }
         .btn-secondary { background: none; border: 1px solid var(--border); color: var(--text-muted); width: 100%; padding: 14px; border-radius: 10px; font-family: 'Outfit', sans-serif; font-size: 0.85rem; letter-spacing: 1px; cursor: pointer; transition: 0.3s; margin-top: 10px; }
         .btn-secondary:hover { border-color: var(--text-muted); color: var(--text-main); }
-        .hero { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding-top: 100px; padding-bottom: 180px; position: relative; overflow: hidden; }
-        .floating-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; }
-        .floater-wrapper { position: absolute; }
-        .floater { display: block; color: var(--accent); opacity: var(--floater-opacity); animation: floatAnim 12s infinite ease-in-out alternate; }
-        .pos-1{top:15%;left:10%;font-size:5rem} .pos-2{top:20%;right:15%;font-size:4rem} .pos-3{bottom:25%;left:15%;font-size:3rem} .pos-4{bottom:35%;right:10%;font-size:6rem} .pos-5{top:50%;left:50%;font-size:8rem;margin-left:-4rem;margin-top:-4rem;opacity:0.03} .pos-6{top:10%;left:40%;font-size:2.5rem;opacity:0.05} .pos-7{bottom:15%;right:40%;font-size:3.5rem;opacity:0.05} .pos-8{top:60%;left:5%;font-size:4rem} .pos-9{top:40%;right:5%;font-size:5rem} .pos-10{bottom:10%;left:50%;font-size:3rem}
-        .pos-1 .floater{animation-duration:9s} .pos-2 .floater{animation-duration:11s;animation-delay:1s} .pos-3 .floater{animation-duration:8s;animation-delay:2s} .pos-4 .floater{animation-duration:12s;animation-delay:0.5s}
-        @keyframes floatAnim { 0%{transform:translateY(0) rotate(0)} 100%{transform:translateY(-40px) rotate(10deg)} }
-        .hero-label { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 3px; color: var(--accent); margin-bottom: 25px; opacity: 0; animation: slideUp 1s cubic-bezier(0.22,1,0.36,1) forwards 0.5s; }
-        .hero h1 { font-family: 'Playfair Display', serif; font-size: clamp(3.5rem,8vw,6rem); line-height: 1.05; margin-bottom: 30px; color: var(--text-main); opacity: 0; animation: slideUp 1s cubic-bezier(0.22,1,0.36,1) forwards 0.7s; }
-        .hero p { font-size: 1.15rem; color: var(--text-muted); margin-bottom: 50px; max-width: 550px; opacity: 0; animation: slideUp 1s cubic-bezier(0.22,1,0.36,1) forwards 0.9s; }
-        .hero-btn { display: inline-block; border: 1px solid var(--text-main); color: var(--text-main); padding: 16px 45px; text-decoration: none; font-size: 0.9rem; letter-spacing: 2px; text-transform: uppercase; transition: all 0.3s ease; border-radius: 50px; opacity: 0; animation: slideUp 1s cubic-bezier(0.22,1,0.36,1) forwards 1.1s; }
-        .hero-btn:hover { background-color: var(--text-main); color: var(--bg-color); transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
-        .scroll-indicator { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0; animation: fadeIn 1s forwards 2s; }
-        .scroll-text { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 2px; color: #999; }
-        .line { width: 1px; height: 50px; background: var(--text-muted); position: relative; overflow: hidden; opacity: 0.3; }
-        .line::after { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: var(--text-main); animation: scrollLine 2s cubic-bezier(0.77,0,0.175,1) infinite; }
+                .hero { position: relative; width: 100%; height: 100vh; overflow: hidden; }
+        .hero-slides { position: absolute; inset: 0; }
+        .hero-slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease; }
+        .hero-slide.active { opacity: 1; }
+        .hero-slide img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .hero-slide::after { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,0.35); }
+        .hero-content { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; z-index: 2; padding: 0 25px; gap: 32px; }
+        .hero-slide-title { font-family: 'RainbowColors', cursive; font-size: clamp(3.5rem, 10vw, 7rem); color: #fff; line-height: 1.1; opacity: 0; transform: translateY(20px); transition: opacity 0.8s ease 0.3s, transform 0.8s ease 0.3s; }
+        .hero-slide.active .hero-slide-title { opacity: 1; transform: translateY(0); }
+        .hero-slide-btn { display: inline-block; background: rgba(255,255,255,0.15); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.4); color: #fff; padding: 16px 48px; text-decoration: none; font-family: 'Outfit', sans-serif; font-size: 0.85rem; letter-spacing: 2.5px; text-transform: uppercase; border-radius: 50px; opacity: 0; transform: translateY(20px); transition: opacity 0.8s ease 0.5s, transform 0.8s ease 0.5s, background 0.3s; }
+        .hero-slide.active .hero-slide-btn { opacity: 1; transform: translateY(0); }
+        .hero-slide-btn:hover { background: rgba(255,255,255,0.28); }
+        .hero-dots { position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; z-index: 3; }
+        .hero-dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,0.4); cursor: pointer; transition: all 0.3s; border: none; padding: 0; }
+        .hero-dot.active { background: #fff; width: 22px; border-radius: 4px; }
+        .scroll-indicator { position: absolute; bottom: 30px; right: 30px; display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0; animation: fadeIn 1s forwards 2s; z-index: 3; }
+        .scroll-text { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 2px; color: rgba(255,255,255,0.7); }
+        .line { width: 1px; height: 40px; background: rgba(255,255,255,0.4); position: relative; overflow: hidden; }
+        .line::after { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #fff; animation: scrollLine 2s cubic-bezier(0.77,0,0.175,1) infinite; }
         .about-section { padding: 100px 0; }
         .about-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 80px; align-items: center; }
         .about-text h2 { font-family: 'Playfair Display', serif; font-size: 3.5rem; margin-bottom: 30px; font-weight: 400; color: var(--text-main); }
@@ -240,8 +243,7 @@
         .checkout-modal::-webkit-scrollbar-track, .order-summary-items::-webkit-scrollbar-track { background: transparent; }
         .checkout-modal::-webkit-scrollbar-thumb, .order-summary-items::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
         @media (max-width: 768px) {
-            .hero h1 { font-size: 3.2rem; }
-            .hero { padding-bottom: 150px; padding-top: 120px; }
+            .hero-slide-title { font-size: 3rem; }
             .about-grid { grid-template-columns: 1fr; gap: 40px; }
             .about-img-wrap { height: 400px; order: -1; }
             .cart-sidebar { width: 100%; right: -100%; }
@@ -534,7 +536,6 @@
                     <img src="${slide.image_url}" alt="${slide.title || 'By Eve'}" loading="${i === 0 ? 'eager' : 'lazy'}">
                     <div class="hero-content">
                         <h1 class="hero-slide-title">${slide.title || ''}</h1>
-                        <p class="hero-slide-subtitle">${slide.subtitle || ''}</p>
                         <a href="#shop" class="hero-slide-btn">${slide.btn_text || 'Shop Now'}</a>
                     </div>
                 </div>
